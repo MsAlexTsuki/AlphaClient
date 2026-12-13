@@ -1536,7 +1536,7 @@ function statusCard(c) {
   mv.value = STATUSES.includes(stOf(c)) ? stOf(c) : STATUSES[0];
   mv.addEventListener('change', async () => {
     const to = mv.value; mv.disabled = true;
-    try { await state.db.collection('capes').doc(c.id).update({status: to}); toast('“' + c.name + '” → ' + to); logAct('Moved “' + c.name + '” to ' + to); }
+    try { await state.db.collection('capes').doc(c.id).update({status: to}); const current = state.capes.find(x => x.id === c.id); if (current) current.status = to; schedule(); toast('“' + c.name + '” → ' + to); logAct('Moved “' + c.name + '” to ' + to); }
     catch (e) { toast(errMsg(e)); mv.value = stOf(c); }
     finally { mv.disabled = false; }
   });
@@ -1649,7 +1649,7 @@ async function connectBackend() {
       },
       async update(patch) {
         const { fav, owned, ...rest } = patch;
-        if (Object.keys(rest).length) { const { error } = await sb.from('capes').update(patchToRow(rest)).eq('id', id); if (error) throw dbErr(error); }
+        if (Object.keys(rest).length) { const { data, error } = await sb.from('capes').update(patchToRow(rest)).eq('id', id).select('id'); if (error) throw dbErr(error); if (!data || !data.length) throw new Error('No cape was updated. Check admin permissions and row-level security.'); }
         const mine = {}; if (fav !== undefined) mine.fav = !!fav; if (owned !== undefined) mine.owned = !!owned;
         if (Object.keys(mine).length) { const { error } = await sb.from('user_capes').upsert(Object.assign({ user_id: userId, cape_id: id }, mine)); if (error) throw dbErr(error); }
       },
