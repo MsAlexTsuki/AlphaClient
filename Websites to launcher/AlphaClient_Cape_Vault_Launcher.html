@@ -806,7 +806,7 @@ function buildInfo(c) {
     h('div', {class: 'badges'},
       c.rank && c.rank !== 'Unassigned' ? h('span', {class: 'badge gold', text: c.rank}) : null,
       h('span', {class: 'badge'}, h('span', {class: 'dot s-' + slug(c.status || 'Concept')}), c.status || 'Concept'),
-      dims ? h('span', {class: 'badge' + (odd ? ' warn' : ''), text: dims + (odd ? ' · not 2:1' : '')}) : null,
+      dims ? h('span', {class: 'badge' + (odd ? ' warn' : ''), text: dims + (isAnim(c) ? ' · ' + c.frames.length + 'f' : '') + (odd ? ' · not 2:1' : '')}) : null,
       isAnim(c) ? h('span', {class: 'badge gold', text: 'Animated · ' + c.frames.length + ' frames · ' + (c.ms || 50) + ' ms'}) : null)
   ];
   if (w) {
