@@ -888,7 +888,7 @@ function openAdd() {
   const m = $('#addDlg'); m.hidden = false; document.body.style.overflow = 'hidden';
   const input = h('input', {type: 'file', accept: 'image/png,.zip,application/zip', multiple: true, hidden: true, onchange: e => { addFiles([...e.target.files]); e.target.value = ''; }});
   const drop = h('div', {class: 'drop', tabindex: '0', role: 'button', onclick: () => input.click(), onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } }},
-    h('b', {text: 'Drop cape PNGs or a Cape Maker .zip here'}), h('span', {text: 'or tap to choose — PNG 1024×512, or a .zip with frame_000.png … for an animated cape'}));
+    h('b', {text: 'Drop cape PNGs or a Cape Maker .zip here'}), h('span', {text: 'or tap to choose — select all PNG frames for one animated cape (sorted by filename), or upload a Cape Maker .zip'}));
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
   drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
@@ -967,13 +967,66 @@ async function addZip(f) {
   queue.push({file: blobs[0], blobs, ms: Math.max(20, Math.min(2000, +meta.frameTimeMs || 50)), url, w, h: hh, name: clean(meta.name) || niceName(f.name), state: 'ready'});
 }
 async function addFiles(files) {
+  const pngFiles = [], zipFiles = [];
   for (const f of files) {
-    if (/\.zip$/i.test(f.name)) { try { await addZip(f); } catch (e) { toast(e && e.message ? e.message : 'Zip kon niet worden gelezen.'); } continue; }
-    if (!/\.png$/i.test(f.name) && f.type !== 'image/png') { toast('Only PNG files are supported.'); continue; }
-    if (f.size > CFG.maxMB * 1024 * 1024) { toast(f.name + ' is over ' + CFG.maxMB + ' MB.'); continue; }
-    const url = await readFile(f), [w, hh] = await imgDims(url);
-    { const bad = dimRule(w, hh); if (bad) { toast(f.name + ' ' + bad + '.'); continue; } }
-    queue.push({file: f, url, w, h: hh, name: niceName(f.name), state: 'ready'});
+    if (/\.zip$/i.test(f.name)) zipFiles.push(f);
+    else if (/\.png$/i.test(f.name) || f.type === 'image/png') pngFiles.push(f);
+    else toast('Only PNG files and Cape Maker ZIP files are supported.');
+  }
+
+  for (const f of zipFiles) {
+    try { await addZip(f); }
+    catch (e) { toast(e && e.message ? e.message : 'Zip kon niet worden gelezen.'); }
+  }
+
+  if (pngFiles.length > 1) {
+    const ordered = pngFiles.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'}));
+    if (ordered.length > CFG.maxFrames) {
+      toast('This animated cape has ' + ordered.length + ' frames. The maximum is ' + CFG.maxFrames + '.');
+      renderQueue();
+      return;
+    }
+
+    const blobs = [];
+    let w = 0, hh = 0, url = '';
+    let invalid = false;
+    for (let i = 0; i < ordered.length; i++) {
+      const f = ordered[i];
+      if (f.size > CFG.maxMB * 1024 * 1024) {
+        toast(f.name + ' is over ' + CFG.maxMB + ' MB.');
+        invalid = true;
+        break;
+      }
+      const dataUrl = await readFile(f), dims = await imgDims(dataUrl);
+      const bad = dimRule(dims[0], dims[1]);
+      if (bad) {
+        toast(f.name + ' ' + bad + '.');
+        invalid = true;
+        break;
+      }
+      if (i === 0) { w = dims[0]; hh = dims[1]; }
+      else if (dims[0] !== w || dims[1] !== hh) {
+        toast('All PNG frames in one animated cape must have identical dimensions.');
+        invalid = true;
+        break;
+      }
+      blobs.push(f);
+    }
+    if (!invalid && blobs.length === ordered.length) {
+      url = URL.createObjectURL(blobs[0]);
+      const firstStem = ordered[0].name.replace(/\.png$/i, '').replace(/(?:[_ -]?frame)?[_ -]?\d+$/i, '').replace(/[_-]+/g, ' ').trim();
+      const name = firstStem ? niceName(firstStem + '.png') : 'Animated cape';
+      queue.push({file: blobs[0], blobs, ms: 50, url, w, h: hh, name, state: 'ready'});
+    }
+  } else if (pngFiles.length === 1) {
+    const f = pngFiles[0];
+    if (f.size > CFG.maxMB * 1024 * 1024) toast(f.name + ' is over ' + CFG.maxMB + ' MB.');
+    else {
+      const url = await readFile(f), [w, hh] = await imgDims(url);
+      const bad = dimRule(w, hh);
+      if (bad) toast(f.name + ' ' + bad + '.');
+      else queue.push({file: f, url, w, h: hh, name: niceName(f.name), state: 'ready'});
+    }
   }
   renderQueue();
 }
