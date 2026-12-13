@@ -303,8 +303,8 @@ const byId=id=>I.find(i=>i.id===id),SKIN=makeSkin();
 
 /* ===== Tauri: get_store_state -> {balance, owned, equipped, username}; purchase({id}) -> bool; equipping happens in game ===== */
 const T=window.__TAURI__&&(window.__TAURI__.core||window.__TAURI__.tauri),call=(c,a)=>T?T.invoke(c,a):Promise.resolve(null);
-/* admin: komt uit get_store_state (is_admin). In de demo staat hij aan zodat je de knop ziet. */
-const S={bal:0,owned:new Set(),eq:{},user:"AlphaPlayer",admin:!T,streak:0,claimed:false};
+/* Admin access is granted only by the authenticated Tauri store state. Browser/demo mode is never an admin session. */
+const S={bal:0,owned:new Set(),eq:{},user:"AlphaPlayer",admin:false,founder:false,streak:0,claimed:false};
 let tab="shop",cur=null;
 const $=id=>document.getElementById(id),n=v=>v.toLocaleString("en-US"),slot=i=>i.cat==="capes"?"cape":i.cat==="wings"?"wings":i.cat==="emotes"?"emote":i.cat==="ranks"?"rank":CCAT()[i.cat]?"c_"+i.cat:null;
 
@@ -339,7 +339,7 @@ function draw(){
  const q=$("q").value.trim().toLowerCase(),M=$("main");
  if(hv){hv.dispose();hv=null}
  if(q){M.innerHTML=`<div class="sec"><h2>Results</h2></div>`+grid(I.filter(i=>i.name.toLowerCase().includes(q)&&vis(i)));return}
- if(tab==="admin"){admin();return}
+ if(tab==="admin"){if(!S.admin){tab="shop"}else{admin();return}}
  if(xMaintOn()&&!S.admin){M.innerHTML=`<div class="closed"><h2>Store closed</h2><p>${esc(CFG.maint.msg||"We’ll be back soon.")}</p></div>`;return}
  if(tab==="shop"){syncFeatured();
   const full=BUNDLE.items.filter(byId).reduce((s,id)=>s+byId(id).price,0),has=BUNDLE.items.every(id=>S.owned.has(id));
