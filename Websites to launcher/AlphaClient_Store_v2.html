@@ -2012,13 +2012,14 @@ function reveal(b,it,back){try{ntfPush(S.user,"win","Mystery box opened",`${b.na
   const off=WIN*W+W/2-win.clientWidth/2+(Math.random()-.5)*W*.6;requestAnimationFrame(()=>requestAnimationFrame(()=>{tr.style.transform=`translateX(${-off}px)`}));
   t2=setTimeout(done,5000)},1000)}
 async function openBox(id){const b=BL().find(x=>x.id===id);if(!b||!bxVis(b))return;
+ const scrollRoot=$("main"),scrollY=scrollRoot.scrollTop,keepScroll=()=>requestAnimationFrame(()=>{scrollRoot.scrollTop=scrollY;requestAnimationFrame(()=>{scrollRoot.scrollTop=scrollY})});
  if(typeof ZPREV!=="undefined"&&ZPREV){toast("Preview only. Exit preview to do this.");return}
- if(BXC!==id){BXC=id;draw();return}BXC=null;const p=+b.price||0;if(S.bal<p||!pool(b).length){draw();return}
- try{let it,back=0;if(T){const r=await call("open_box",{id:b.id});if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");draw();return}if(r.balance!=null)S.bal=r.balance;if(r.owned)S.owned=new Set(r.owned);it=byId(r.item);back=+r.refund||0;BKL=0;await refreshAlphaLevel()}
+ if(BXC!==id){BXC=id;draw();keepScroll();return}BXC=null;const p=+b.price||0;if(S.bal<p||!pool(b).length){draw();keepScroll();return}
+ try{let it,back=0;if(T){const r=await call("open_box",{id:b.id});if(!r||!r.ok){toast(r&&r.message||"Purchase failed. Please try again.");draw();keepScroll();return}if(r.balance!=null)S.bal=r.balance;if(r.owned)S.owned=new Set(r.owned);it=byId(r.item);back=+r.refund||0;BKL=0;await refreshAlphaLevel()}
   else{it=pick(b);const dup=S.owned.has(it.id);back=dup?Math.round(p*dupPct(b)/100):0;S.bal+=back-p;S.owned.add(it.id);
    if(back)BK.ledger.unshift({id:"l"+Date.now().toString(36),at:new Date().toISOString(),by:"Mystery box",reason:"Duplicate refund: "+it.name+" ("+b.name+")",amount:back,total:back,recipients:[S.user],mode:"refund",pool:"one",count:1,per:back})}
   if(it){PUR.unshift({player:S.user,itemId:b.id,name:b.name+" → "+it.name+(back?" (duplicate, "+n(back)+" back)":""),cat:"boxes",price:p,at:new Date().toISOString()});reveal(b,it,back)}}
- catch(e){toast("No connection to the launcher.")}draw()}
+ catch(e){toast("No connection to the launcher.")}draw();keepScroll()}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-bx]");if(b&&!b.disabled&&tab!=="admin")openBox(b.dataset.bx);else if(!b&&BXC){BXC=null;draw()}});
 
 /* ---- Admin ---- */
